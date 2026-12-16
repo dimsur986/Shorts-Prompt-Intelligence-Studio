@@ -11,7 +11,7 @@ Aplikasi statis: riset niche (YouTube Data API v3), skor peluang, analisis Gemin
 - Belum ada: OAuth, upload API, Analytics, Long-form/Repurpose/SEO Studio, kalender, eksperimen, perbandingan niche, onboarding.
 - Terjemahan hanya untuk label utama.
 - Skor adalah heuristik dari sampel pencarian, bukan metrik resmi YouTube.
-- Kuota: search.list mahal; cek kuota project Anda.
+- Kuota: satu riset memakai hingga 8 panggilan search.list; limit default 100 per hari.
 - Key terlihat di browser; hanya untuk pemakaian pribadi.
 
 ## Masalah umum
