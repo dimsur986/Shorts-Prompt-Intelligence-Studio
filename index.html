@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YouTube Shorts Growth Studio AI</title><link rel="icon" href="assets/favicon.svg">
+<script>
+const TK='ytsgs_theme_preference',mq=matchMedia('(prefers-color-scheme:dark)');
+function pref(){try{return localStorage.getItem(TK)||'system'}catch{return'system'}}
+function theme(){const p=pref();document.documentElement.dataset.theme=p=='system'?(mq.matches?'dark':'light'):p}
+theme();mq.onchange=theme;
+</script>
+<style>
+:root{--bg:#F8FAFC;--card:#FFF;--el:#F1F5F9;--tx:#0F172A;--mu:#56657A;--bd:#E2E8F0;--ac:#DC2626;--a2:#2563EB;color-scheme:light}
+:root[data-theme=dark]{--bg:#0B1020;--card:#151E30;--el:#1E293B;--tx:#F8FAFC;--mu:#A5B4C8;--bd:#334155;--ac:#EF4444;--a2:#3B82F6;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 system-ui,sans-serif;display:grid;grid-template-columns:210px 1fr;min-height:100vh}
+aside{background:var(--card);border-right:1px solid var(--bd);padding:16px}main{padding:24px;max-width:900px;min-width:0}
+nav button{display:block;width:100%;text-align:left;border:0;background:none}nav button[aria-current=page]{background:var(--el);font-weight:700;box-shadow:inset 3px 0 var(--ac)}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 11px}
+button{cursor:pointer}button.p{background:var(--ac);border-color:var(--ac);color:#fff}button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--a2)}input,select,textarea{width:100%}textarea{min-height:360px}
+label{display:block;font-size:13px;color:var(--mu)}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}small{color:var(--mu)}a{color:var(--a2)}
+.bar{display:flex;height:10px;background:var(--el);border-radius:5px;overflow:hidden;margin:8px 0}.bar i{display:block}
+#msg{position:sticky;top:0;background:var(--el);padding:10px;border-radius:8px}#msg:empty{display:none}
+@media(max-width:700px){body{display:block}nav{display:flex;overflow-x:auto}nav button{width:auto;white-space:nowrap}main{padding:14px}}
+</style></head><body>
+<aside><b>Shorts Growth Studio AI</b><nav id="nav"></nav>
+<div class="row"><select id="th" aria-label="Theme"><option value="light">☀ Light</option><option value="dark">☾ Dark</option><option value="system">🖥 System</option></select>
+<select id="lg" aria-label="Language"><option value="id">Indonesia</option><option value="en">English</option></select></div></aside>
+<main><div id="msg" role="status"></div><div id="view"></div></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k)||'':localStorage.setItem(k,v)}catch{return''}};
+let db,D={opps:[],scripts:[],selected:null},page=ls('gk')?'find':'set',lang=ls('lang')||'id',busy=false;
+const T=(a,b)=>lang=='id'?a:b,say=m=>$('#msg').textContent=m;
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('ytsgs',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+function save(){if(!db)return say(T('Penyimpanan tidak tersedia; data tidak tersimpan.','Storage unavailable; data is not saved.'));
+const t=db.transaction('kv','readwrite');t.objectStore('kv').put(D,'data');t.onabort=()=>say('Storage error: '+t.error?.message)}
+async function api(url,opt,n=0){const r=await fetch(url,opt),j=await r.json().catch(()=>({}));
+if((r.status==503||r.status==429)&&n<2){await new Promise(z=>setTimeout(z,3000*(n+1)));return api(url,opt,n+1)}
+if(!r.ok)throw Error(r.status+': '+(j.error?.message||r.statusText));return j}
+const G='https://generativelanguage.googleapis.com/v1beta/';
+async function ai(prompt,json){if(!ls('gk')||!ls('model'))throw Error(T('Isi Gemini API key lalu pilih model di Pengaturan.','Add a Gemini key and pick a model in Settings.'));
+const j=await api(G+ls('model')+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':ls('gk')},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:json?{responseMimeType:'application/json'}:{}})});
+const c=j.candidates?.[0],t=c?.content?.parts?.map(p=>p.text||'').join('');
+if(!t)throw Error('Gemini: '+(c?.finishReason||'empty response'));
+if(c.finishReason=='MAX_TOKENS')say(T('Peringatan: jawaban AI terpotong.','Warning: AI output was truncated.'));
+return json?JSON.parse(t):t}
+const yt=(p,q)=>api('https://www.googleapis.com/youtube/v3/'+p+'?'+new URLSearchParams({...q,key:ls('yk')}));
+const median=a=>{a=[...a].sort((x,y)=>x-y);const m=a.length>>1;return a.length?(a.length%2?a[m]:(a[m-1]+a[m])/2):0};
+const clamp=n=>Math.max(0,Math.min(100,Math.round(n||0)));
+const secs=d=>{const m=/P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?/.exec(d||'')||[];return(+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0)};
+
+async function discover(f){
+if(!ls('yk'))throw Error(T('Isi YouTube Data API key di Pengaturan.','Add a YouTube Data API key in Settings.'));
+say(T('Mencari kandidat niche…','Finding niche candidates…'));
+const c=await ai(`Suggest 4 distinct YouTube niche candidates. Filters: ${JSON.stringify(f)}. JSON only: {"niches":[{"niche":"","sub":"","queries":["",""]}]}. Queries in the content language.`,true);
+const after=new Date(Date.now()-f.days*864e5).toISOString(),out=[];
+for(const n of c.niches.slice(0,4)){
+say(T('Mengambil data YouTube: ','Fetching YouTube data: ')+n.niche);
+const ids=new Set();
+for(const q of n.queries.slice(0,2)){const p={part:'snippet',type:'video',q,maxResults:25,publishedAfter:after,relevanceLanguage:f.language};if(f.region)p.regionCode=f.region;if(f.format=='Shorts')p.videoDuration='short';(await yt('search',p)).items.forEach(i=>ids.add(i.id.videoId))}
+let v=ids.size?(await yt('videos',{part:'snippet,statistics,contentDetails',id:[...ids].slice(0,50).join()})).items:[];
+v=v.filter(x=>f.format=='Both'||(f.format=='Shorts')==(secs(x.contentDetails.duration)<=180));
+const ch=v.length?(await yt('channels',{part:'statistics',id:[...new Set(v.map(x=>x.snippet.channelId))].slice(0,50).join()})).items:[];
+const subs=Object.fromEntries(ch.map(x=>[x.id,x.statistics.hiddenSubscriberCount?null:+x.statistics.subscriberCount]));
+const vids=v.map(x=>{const views=+x.statistics.viewCount||0,age=Math.max(1,(Date.now()-new Date(x.snippet.publishedAt))/864e5);return{id:x.id,title:x.snippet.title,channel:x.snippet.channelTitle,cid:x.snippet.channelId,date:x.snippet.publishedAt.slice(0,10),views,vpd:Math.round(views/age),likes:x.statistics.likeCount,comments:x.statistics.commentCount,sec:secs(x.contentDetails.duration),subs:subs[x.snippet.channelId]}});
+const k=vids.length,uniq=new Set(vids.map(x=>x.cid)).size,known=vids.filter(x=>x.subs!=null);
+const mom=clamp(25*Math.log10(1+median(vids.map(x=>x.vpd)))),dem=clamp(18*Math.log10(1+median(vids.map(x=>x.views))));
+let gap=k&&known.length?clamp(70*known.filter(x=>x.subs<1e5).length/known.length+30*uniq/k):0;if(dem<40)gap=Math.min(gap,50);
+out.push({id:crypto.randomUUID(),created:new Date().toISOString(),niche:n.niche,sub:n.sub,filters:f,queries:n.queries,vids,channels:uniq,mom,dem,gap})}
+say(T('Gemini menganalisis sampel…','Gemini is analyzing the samples…'));
+const a=await ai(`Analyze these sampled YouTube search results (a sample, not the whole market; no Google Trends). Never invent statistics. Reply in ${lang=='id'?'Indonesian':'English'}. JSON only: {"items":[{"expansion":0,"report":"audience demand, competition, content gaps, Shorts, long-form, evergreen, series, difficulty, risks as plain text","pillars":[""]}]} in the same order; expansion is 0-100. Goal and preference: ${f.goal}, ${f.competition} competition. Data: ${JSON.stringify(out.map(o=>({niche:o.niche,videos:o.vids.map(v=>[v.title,v.views,v.vpd,v.subs])})))}`,true);
+out.forEach((o,i)=>{const x=a.items[i]||{};o.exp=clamp(x.expansion);o.report=x.report||'';o.pillars=x.pillars||[];o.score=clamp(.35*o.mom+.3*o.gap+.2*o.dem+.15*o.exp)});
+D.opps=[...out,...D.opps];save();say('')}
+
+const sel=(id,l,o)=>`<label>${l}<select id="${id}">${o.map(x=>{const[v,t]=x.split('|');return`<option value="${v}">${t||v}</option>`}).join('')}</select></label>`;
+const conf=n=>n<8?T('Sampel tidak cukup','Insufficient sample'):n<15?T('Rendah','Low'):n<30?T('Sedang','Medium'):T('Tinggi','High');
+function card(o){const n=o.vids.length;return`<article class="c"><h3>${esc(o.niche)} · ${n<8?'—':o.score+'/100'}</h3><small>${esc(o.sub)} · ${o.filters.region||'Global'} · ${n} video, ${o.channels} channel · ${T('Keyakinan','Confidence')}: ${conf(n)}</small>
+<div class="bar" aria-hidden="true"><i style="width:${o.mom*.35}%;background:var(--ac)"></i><i style="width:${o.gap*.3}%;background:var(--a2)"></i><i style="width:${o.dem*.2}%;background:#16A34A"></i><i style="width:${o.exp*.15}%;background:#D97706"></i></div>
+<small>Momentum ${o.mom} · Competition gap ${o.gap} · Demand ${o.dem} (${T('data API, heuristik internal','API data, internal heuristic')}) · Expansion ${o.exp} (${T('estimasi AI','AI estimate')})</small>
+<p>${esc(o.pillars.join(' • '))}</p><details><summary>${T('Laporan dan bukti','Report and evidence')}</summary><p style="white-space:pre-wrap"><b>AI:</b> ${esc(o.report)}</p>${o.vids.map(v=>`<div><a target="_blank" rel="noopener" href="https://youtu.be/${esc(v.id)}">${esc(v.title)}</a><br><small>${esc(v.channel)} · ${v.date} · ${v.views} views · ${v.vpd}/${T('hari','day')} · ${v.likes??'?'} likes · ${v.sec}s</small></div>`).join('')}</details>
+<p><button class="p" data-pick="${o.id}">${D.selected==o.id?'✓ '+T('Terpilih','Selected'):T('Pilih niche ini','Select this niche')}</button> <button data-del="${o.id}">${T('Hapus','Delete')}</button></p></article>`}
+const pages={find:['Niche Finder','Niche Finder'],make:['Strategi & Shorts','Strategy & Shorts'],lib:['Pustaka','Library'],set:['Pengaturan','Settings']};
+function render(){
+$('#nav').innerHTML=Object.entries(pages).map(([k,v])=>`<button data-go="${k}"${k==page?' aria-current="page"':''}>${T(...v)}</button>`).join('');
+let h=`<h1>${T(...pages[page])}</h1>`;const o=D.opps.find(x=>x.id==D.selected);
+if(page=='find')h+=`<div class="g">${sel('region','Market',['ID|Indonesia','US|United States','|Global','MY|Malaysia','GB|United Kingdom','SG|Singapore','IN|India'])}${sel('language',T('Bahasa konten','Content language'),['id|Indonesia','en|English','ms|Melayu'])}${sel('category',T('Kategori','Category'),['All','Education','Technology & AI','Business & Finance','Health & Wellness','Entertainment','Lifestyle','Gaming','Science','History'])}${sel('days',T('Periode','Period'),['30','7','90'])}${sel('format','Format',['Shorts','Long-form','Both'])}${sel('competition',T('Persaingan','Competition'),['Low','Very Low','Balanced'])}${sel('goal',T('Tujuan','Goal'),['Fast audience growth','Watch time','Monetization','Authority','Long-term'])}</div><button class="p" id="run">${T('Temukan peluang','Find opportunities')}</button> <small>± 800+ YouTube quota units</small>`+(D.opps.length?[...D.opps].sort((a,b)=>b.score-a.score).map(card).join(''):`<p>${T('Belum ada riset. Pilih filter lalu mulai.','No research yet. Pick filters and start.')}</p>`);
+if(page=='make')h+=o?`<p><b>${esc(o.niche)}</b></p><label>${T('Topik Shorts (kosongkan untuk strategi)','Shorts topic (not needed for strategy)')}<input id="topic"></label><div class="g">${sel('dur',T('Durasi (detik)','Duration (s)'),['30','15','45','60'])}${sel('out',T('Bahasa konten','Content language'),['Indonesian','English','Malay'])}</div><div class="row"><button class="p" data-gen="s">${T('Buat paket Shorts','Generate Shorts package')}</button><button data-gen="t">${T('Buat strategi channel','Generate channel strategy')}</button></div>`:`<p>${T('Pilih niche di Niche Finder dulu.','Select a niche in Niche Finder first.')}</p>`;
+if(page=='lib')h+=D.scripts.map(s=>`<div class="c"><b>${esc(s.title)}</b><textarea data-ed="${s.id}">${esc(s.text)}</textarea><button data-copy="${s.id}">${T('Salin','Copy')}</button> <button data-del="${s.id}">${T('Hapus','Delete')}</button></div>`).join('')+`<p>${T('Unggah manual di','Upload manually in')} <a href="https://studio.youtube.com/" target="_blank" rel="noopener">YouTube Studio</a>.</p>`;
+if(page=='set')h+=`<p class="c">${T('Key disimpan di browser ini dan terlihat oleh siapa pun yang bisa membuka DevTools. Gunakan hanya untuk pribadi dan batasi key di Google Cloud.','Keys are stored in this browser and visible through DevTools. Personal use only; restrict them in Google Cloud.')}</p><label>Gemini API key<input type="password" id="gk" value="${esc(ls('gk'))}"></label><label>YouTube Data API key<input type="password" id="yk" value="${esc(ls('yk'))}"></label><label>Model<select id="model"><option value="${esc(ls('model'))}">${esc(ls('model')||'—')}</option></select></label><p class="row"><button class="p" id="test">${T('Simpan dan muat model','Save and load models')}</button><button id="exp">Export JSON</button><button id="wipe">${T('Hapus data','Clear data')}</button></p><label>Import JSON<input type="file" id="imp" accept=".json"></label>`;
+$('#view').innerHTML=h}
+async function run(fn){if(busy)return;busy=true;document.body.style.cursor='wait';try{await fn()}catch(e){say(e.message)}busy=false;document.body.style.cursor=''}
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.go){page=d.go;say('');render()}
+if(d.pick){D.selected=d.pick;save();page='make';render()}
+if(d.del&&confirm(T('Hapus item ini?','Delete this item?'))){D.opps=D.opps.filter(x=>x.id!=d.del);D.scripts=D.scripts.filter(x=>x.id!=d.del);save();render()}
+if(d.copy)navigator.clipboard.writeText(D.scripts.find(x=>x.id==d.copy).text).then(()=>say(T('Tersalin','Copied')));
+if(b.id=='run')run(async()=>{const f={};['region','language','category','days','format','competition','goal'].forEach(k=>f[k]=$('#'+k).value);await discover(f);render()});
+if(d.gen)run(async()=>{const o=D.opps.find(x=>x.id==D.selected),topic=$('#topic').value.trim(),out=$('#out').value,dur=$('#dur').value,s=d.gen=='s';say('Gemini…');
+const text=await ai(`Write in ${out}, plain text. Niche: ${o.niche} (${o.sub}). Pillars: ${o.pillars}. Analysis: ${o.report}. `+(s?`Create a ${dur}-second Shorts production package on "${topic||'the strongest idea for this niche'}": concept, 3 hooks, voice-over, scenes whose durations total exactly ${dur}s (purpose, visual, camera, action, lighting, voice-over, on-screen text, sound, transition, video-generation prompt), reusable continuity reference, caption, CTA, editing notes, 3 titles, description, hashtags, thumbnail concept, quality checklist. No promises of virality.`:`Create a channel strategy: positioning, audience, pain points, pillars, Shorts and long-form plan and funnel, frequency, 10 content ideas with hooks, 30/60/90-day roadmap, KPIs.`));
+D.scripts.unshift({id:crypto.randomUUID(),created:new Date().toISOString(),title:(s?'Shorts: ':'Strategy: ')+(s&&topic||o.niche),text});save();page='lib';say('');render()});
+if(b.id=='test')run(async()=>{['gk','yk'].forEach(k=>ls(k,$('#'+k).value.trim()));const j=await api(G+'models?pageSize=200',{headers:{'x-goog-api-key':ls('gk')}}),m=j.models.filter(x=>x.supportedGenerationMethods?.includes('generateContent'));
+$('#model').innerHTML=m.map(x=>`<option value="${esc(x.name)}"${x.name==ls('model')?' selected':''}>${esc(x.displayName)}</option>`).join('');ls('model',$('#model').value);say(T('Gemini tersambung. Pilih model teks. Key YouTube diuji saat riset.','Gemini connected. Pick a text model. The YouTube key is tested during research.'))});
+if(b.id=='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,data:D})],{type:'application/json'}));a.download='ytsgs-backup.json';a.click()}
+if(b.id=='wipe'&&confirm(T('Hapus semua riset dan naskah?','Delete all research and scripts?'))){D={opps:[],scripts:[],selected:null};save();render()}};
+document.onchange=e=>{const t=e.target;
+if(t.id=='th'){ls(TK,t.value);theme()}
+if(t.id=='lg'){lang=t.value;ls('lang',lang);render()}
+if(t.id=='model')ls('model',t.value);
+if(t.dataset.ed){D.scripts.find(x=>x.id==t.dataset.ed).text=t.value;save()}
+if(t.id=='imp')run(async()=>{const j=JSON.parse(await t.files[0].text()),d=j.data;
+const ok=x=>typeof x.id=='string'&&/^[\w-]+$/.test(x.id);
+if(j.version!==1||!d?.opps?.every(o=>ok(o)&&Array.isArray(o.vids)&&Array.isArray(o.pillars)&&o.filters&&['score','mom','gap','dem','exp','channels'].every(k=>typeof o[k]=='number')&&o.vids.every(v=>['views','vpd','sec'].every(k=>typeof v[k]=='number')&&/^[\d-]+$/.test(v.date)&&(v.likes==null||/^\d+$/.test(v.likes)))&&/^[A-Z]{0,2}$/.test(o.filters.region))||!d.scripts?.every(ok))throw Error(T('File backup tidak valid.','Invalid backup file.'));
+for(const k of['opps','scripts'])D[k]=[...new Map([...D[k],...d[k]].map(x=>[x.id,x])).values()];D.selected=d.selected||D.selected;save();say('Import OK')})};
+$('#th').value=pref();$('#lg').value=lang;
+(async()=>{try{db=await idb();await new Promise(ok=>{const r=db.transaction('kv').objectStore('kv').get('data');r.onsuccess=()=>{D=r.result||D;ok()};r.onerror=ok})}catch{say('IndexedDB unavailable')}render()})();
+</script></body></html>
