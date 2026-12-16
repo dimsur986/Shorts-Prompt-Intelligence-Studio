@@ -1,0 +1,1 @@
+# Shorts-Prompt-Intelligence-Studio
